@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pipeline Result — {{ data.title or url }}</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+      background: #f7f9fc;
+      color: #1a1a1a;
+      margin: 0;
+      padding: 0;
+    }
+
+    /* ── Header ── */
+    .header {
+      background: #fff;
+      border-bottom: 1px solid #e2e6ea;
+      padding: 16px 32px;
+      display: flex;
+      align-items: center;
+      gap: 24px;
+    }
+
+    .header-back a {
+      font-size: 13px;
+      color: #1a73e8;
+      text-decoration: none;
+    }
+
+    .header-title {
+      flex: 1;
+      font-size: 15px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .header-url {
+      font-size: 12px;
+      color: #888;
+      font-weight: 400;
+      display: block;
+    }
+
+    .header-time {
+      font-size: 12px;
+      color: #888;
+      white-space: nowrap;
+    }
+
+    /* ── Pipeline status bar ── */
+    .pipeline-bar {
+      display: flex;
+      align-items: center;
+      padding: 20px 32px;
+      gap: 0;
+    }
+
+    .agent-badge {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 20px;
+      background: #fff;
+      border: 1px solid #e2e6ea;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .agent-badge:first-child { border-radius: 8px 0 0 8px; }
+    .agent-badge.last       { border-radius: 0 8px 8px 0; }
+    .agent-badge:not(:first-child) { border-left: none; }
+
+    .dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+    }
+    .dot-pass { background: #22c55e; }
+    .dot-warn { background: #f59e0b; }
+    .dot-fail { background: #ef4444; }
+
+    .arrow {
+      font-size: 16px;
+      color: #bbb;
+      padding: 0 4px;
+    }
+
+    /* ── Layout ── */
+    .main {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 0 32px 60px;
+    }
+
+    .section-heading {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: #888;
+      margin: 32px 0 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .section-heading::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: #e2e6ea;
+    }
+
+    /* ── Agent log panel ── */
+    .log-panel {
+      background: #fff;
+      border: 1px solid #e2e6ea;
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    .log-panel summary {
+      padding: 12px 16px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 600;
+      user-select: none;
+      list-style: none;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .log-panel summary::-webkit-details-marker { display: none; }
+
+    .log-panel[open] summary { border-bottom: 1px solid #e2e6ea; }
+
+    .log-lines {
+      padding: 12px 16px;
+      font-size: 12px;
+      font-family: "SF Mono", "Fira Code", monospace;
+      color: #444;
+      background: #fafafa;
+      max-height: 220px;
+      overflow-y: auto;
+    }
+
+    .log-line { margin-bottom: 3px; }
+    .log-err  { color: #dc2626; }
+    .log-warn { color: #b45309; }
+
+    /* ── HTML output ── */
+    .html-frame {
+      border: 1px solid #e2e6ea;
+      border-radius: 8px;
+      overflow: hidden;
+      background: #fff;
+    }
+
+    .html-frame iframe {
+      width: 100%;
+      min-height: 600px;
+      border: none;
+      display: block;
+    }
+
+    /* ── Validation table ── */
+    .val-table {
+      width: 100%;
+      border-collapse: collapse;
+      background: #fff;
+      border: 1px solid #e2e6ea;
+      border-radius: 8px;
+      overflow: hidden;
+      font-size: 13px;
+    }
+
+    .val-table th {
+      padding: 10px 14px;
+      text-align: left;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #666;
+      background: #f9fafb;
+      border-bottom: 1px solid #e2e6ea;
+    }
+
+    .val-table td {
+      padding: 9px 14px;
+      border-bottom: 1px solid #f0f2f4;
+      vertical-align: top;
+    }
+
+    .val-table tr:last-child td { border-bottom: none; }
+
+    .chip {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .chip-pass { background: #dcfce7; color: #166534; }
+    .chip-warn { background: #fef9c3; color: #854d0e; }
+    .chip-fail { background: #fee2e2; color: #991b1b; }
+
+    .summary-row {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 14px;
+      font-size: 13px;
+    }
+
+    .summary-pill {
+      padding: 5px 14px;
+      border-radius: 20px;
+      font-weight: 600;
+    }
+
+    .pill-pass { background: #dcfce7; color: #166534; }
+    .pill-warn { background: #fef9c3; color: #854d0e; }
+    .pill-fail { background: #fee2e2; color: #991b1b; }
+  </style>
+</head>
+<body>
+
+<!-- Header -->
+<div class="header">
+  <div class="header-back"><a href="/">← New run</a></div>
+  <div class="header-title">
+    {{ data.title or 'Extraction Result' }}
+    <span class="header-url">{{ url }}</span>
+  </div>
+  <div class="header-time">Completed in {{ total_ms }}ms</div>
+</div>
+
+<!-- Pipeline bar -->
+<div class="pipeline-bar">
+  <div class="agent-badge">
+    <span class="dot {% if not data.errors %}dot-pass{% elif data.title %}dot-warn{% else %}dot-fail{% endif %}"></span>
+    Agent 1 — Extract
+  </div>
+  <div class="agent-badge">
+    <span class="dot dot-pass"></span>
+    Agent 2 — Render
+  </div>
+  <div class="agent-badge last">
+    <span class="dot dot-{{ report.overall }}"></span>
+    Agent 3 — Validate
+  </div>
+</div>
+
+<div class="main">
+
+  <!-- Agent 1 log -->
+  <div class="section-heading">Agent 1 — Extractor</div>
+  <details class="log-panel" {% if a1_errors %}open{% endif %}>
+    <summary>
+      <span>Log — {{ a1_log|length }} entries{% if a1_errors %}, {{ a1_errors|length }} error(s){% endif %}{% if a1_warnings %}, {{ a1_warnings|length }} warning(s){% endif %}</span>
+      <span style="font-weight:400;color:#888;">click to expand</span>
+    </summary>
+    <div class="log-lines">
+      {% for line in a1_log %}
+        <div class="log-line">{{ line }}</div>
+      {% endfor %}
+      {% for e in a1_errors %}
+        <div class="log-line log-err">ERROR: {{ e }}</div>
+      {% endfor %}
+      {% for w in a1_warnings %}
+        <div class="log-line log-warn">WARN: {{ w }}</div>
+      {% endfor %}
+    </div>
+  </details>
+
+  <!-- Agent 2 output -->
+  <div class="section-heading" style="justify-content:space-between;">
+    <span>Agent 2 — HTML Output</span>
+    <a href="/output?url={{ url | urlencode }}" download="legislation_output.html"
+       style="font-size:13px;font-weight:600;color:#1a73e8;text-decoration:none;padding:5px 14px;border:1px solid #1a73e8;border-radius:6px;white-space:nowrap;">
+      ⬇ Download HTML
+    </a>
+  </div>
+  <div class="html-frame">
+    <iframe
+      id="output-frame"
+      srcdoc="{{ html_output | e }}"
+      sandbox="allow-same-origin"
+      onload="this.style.minHeight = (this.contentDocument.body.scrollHeight + 40) + 'px'"
+    ></iframe>
+  </div>
+
+  <!-- Agent 2 log -->
+  <details class="log-panel" style="margin-top:12px;">
+    <summary>
+      <span>Agent 2 log — {{ a2_log|length }} entries</span>
+      <span style="font-weight:400;color:#888;">click to expand</span>
+    </summary>
+    <div class="log-lines">
+      {% for line in a2_log %}
+        <div class="log-line">{{ line }}</div>
+      {% endfor %}
+    </div>
+  </details>
+
+  <!-- Agent 3 validation -->
+  <div class="section-heading">Agent 3 — Validation Report</div>
+
+  <div class="summary-row">
+    <span class="summary-pill pill-pass">{{ report.passed }} passed</span>
+    <span class="summary-pill pill-warn">{{ report.warned }} warned</span>
+    <span class="summary-pill pill-fail">{{ report.failed }} failed</span>
+  </div>
+
+  <table class="val-table">
+    <thead>
+      <tr>
+        <th style="width:200px;">Check</th>
+        <th style="width:80px;">Status</th>
+        <th>Detail</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for check in report.checks %}
+      <tr>
+        <td>{{ check.name }}</td>
+        <td><span class="chip chip-{{ check.status }}">{{ check.status.upper() }}</span></td>
+        <td style="color:#555;">{{ check.message }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <details class="log-panel" style="margin-top:12px;">
+    <summary>
+      <span>Agent 3 log</span>
+      <span style="font-weight:400;color:#888;">click to expand</span>
+    </summary>
+    <div class="log-lines">
+      {% for line in a3_log %}
+        <div class="log-line">{{ line }}</div>
+      {% endfor %}
+    </div>
+  </details>
+
+  <!-- Raw JSON -->
+  <div class="section-heading">Raw JSON (debug)</div>
+  <details class="log-panel">
+    <summary>
+      <span>Extracted fields as JSON</span>
+      <span style="font-weight:400;color:#888;">click to expand</span>
+    </summary>
+    <div class="log-lines" style="max-height:400px;">
+      <pre style="margin:0;">{{ data | tojson(indent=2) }}</pre>
+    </div>
+  </details>
+
+</div>
+
+<script>
+  // Fix iframe height after load
+  document.getElementById('output-frame').addEventListener('load', function() {
+    try {
+      var h = this.contentDocument.body.scrollHeight;
+      this.style.minHeight = (h + 40) + 'px';
+    } catch(e) {}
+  });
+</script>
+
+</body>
+</html>
